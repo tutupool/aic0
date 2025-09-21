@@ -6,7 +6,7 @@ from torchvision.models import ResNet50_Weights
 class WebFG400Model(nn.Module):
     def __init__(self, num_classes=400, pretrained=True):
         """
-        WebFG-400 分类模型
+        WebFG-400 分类模型 - 优化版本
         
         Args:
             num_classes: 类别数量，WebFG-400 有 400 个类别
@@ -20,15 +20,24 @@ class WebFG400Model(nn.Module):
         else:
             self.backbone = models.resnet50(weights=None)
         
+        # 冻结前几层，只训练后面层
+        for param in list(self.backbone.parameters())[:-20]:  # 冻结前80%的参数
+            param.requires_grad = False
+        
         # 获取特征维度
         in_features = self.backbone.fc.in_features
         
-        # 替换最后的全连接层
+        # 增强分类头设计
         self.backbone.fc = nn.Sequential(
-            nn.Dropout(0.5),
-            nn.Linear(in_features, 1024),
-            nn.ReLU(),
+            nn.Dropout(0.3),  # 降低dropout率
+            nn.Linear(in_features, 2048),
+            nn.BatchNorm1d(2048),
+            nn.ReLU(inplace=True),
             nn.Dropout(0.3),
+            nn.Linear(2048, 1024),
+            nn.BatchNorm1d(1024),
+            nn.ReLU(inplace=True),
+            nn.Dropout(0.2),
             nn.Linear(1024, num_classes)
         )
         
